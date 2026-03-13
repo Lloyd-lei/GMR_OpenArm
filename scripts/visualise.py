@@ -17,7 +17,7 @@ def main():
     )
 
     env_group = parser.add_argument_group("Text to Motion Setting")
-    env_group.add_argument("--fps", default=30, help="fps")
+    env_group.add_argument("--fps", type=int, default=30, help="fps")
     env_group.add_argument("--robot", default=None, help="robot type")
     env_group.add_argument("--show_smplx", default=None, help="show smplx")
     env_group.add_argument("--robot_motion", default=None, help="robot motion path")

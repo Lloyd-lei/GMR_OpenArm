@@ -1,3 +1,8 @@
 joblib
 trimesh
 viser
+pyrender
+imageio
+imageio-ffmpeg
+PyOpenGL
+tqdm

@@ -1,7 +1,11 @@
 import subprocess
+import sys
 from pathlib import Path
 
 def run_subprocess(cmd: list[str], cwd : Path, raise_on_error: bool = True):
+    # Replace 'python' with the current interpreter to ensure correct environment
+    if cmd and cmd[0] == "python":
+        cmd = [sys.executable] + cmd[1:]
     
     print(cmd)
     try:

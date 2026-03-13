@@ -27,7 +27,8 @@ def run_t2m(
     input_text_dir: Path,
     output_dir: Path,
     disable_duration_est : bool = False,
-    disable_rewrite : bool = False
+    disable_rewrite : bool = False,
+    prompt_engineering_model_path: str = None
 ):  
     
     script_path = HYM_DIR / "local_infer.py"
@@ -42,6 +43,13 @@ def run_t2m(
         "--output_dir",
         str(output_dir)
     ]
+    
+    if disable_duration_est:
+        argv.append("--disable_duration_est")
+    if disable_rewrite:
+        argv.append("--disable_rewrite")
+    if prompt_engineering_model_path:
+        argv.extend(["--prompt_engineering_model_path", str(prompt_engineering_model_path)])
 
     run_subprocess(argv, HYM_DIR)
 
@@ -50,7 +58,8 @@ def run_convert(
     output_dir: Path
 ):
     Path(output_dir).mkdir(parents=True, exist_ok=True)
-    input_path = Path(input_dir) / PROMPT_FOLDER
+    input_path = Path(input_dir)
+    # Search for npz files in the entire input directory
     npz_files = list(input_path.rglob("*.npz"))
 
     success_count = 0
@@ -59,7 +68,7 @@ def run_convert(
         output_file = Path(output_dir) / rel_path
 
         output_file.parent.mkdir(parents=True, exist_ok=True)
-        convert_to_smplx(input_file,output_file)
+        convert_to_smplx(input_file, output_file)
         success_count += 1
 
     print(f"\n处理完成！成功处理 {success_count}/{len(npz_files)} 个文件")
@@ -97,6 +106,9 @@ def main():
     env_group.add_argument("--input_text_dir", default="data/t2m/example_subset.json", help="the directory of json files which records prompts.")
     env_group.add_argument("--output_dir", default="", help="text to motion output directory.")
     env_group.add_argument("--t2m_model", choices=["HY-Motion-1.0","HY-Motion-1.0-Lite"], help="currently supports HY-Motion-1.0 and HY-Motion-1.0-Lite.")
+    env_group.add_argument("--disable_duration_est", action="store_true", help="disable LLM-based duration estimation")
+    env_group.add_argument("--disable_rewrite", action="store_true", help="disable LLM-based prompt rewriting")
+    env_group.add_argument("--prompt_engineering_model_path", type=str, default=None, help="path to prompt engineering model (e.g. Qwen3-8B)")
 
     env_group = parser.add_argument_group("Motion Retarget Setting")
     env_group.add_argument("--src_folder", default="outputs/cvt", help="the directory of converted smplx files from text to motion results.")
@@ -106,7 +118,9 @@ def main():
     args = parser.parse_args()
     
     # step1: run text to motion inference model 
-    run_t2m(model_path=args.t2m_model, input_text_dir=args.input_text_dir, output_dir=args.output_dir)
+    run_t2m(model_path=args.t2m_model, input_text_dir=args.input_text_dir, output_dir=args.output_dir,
+            disable_duration_est=args.disable_duration_est, disable_rewrite=args.disable_rewrite,
+            prompt_engineering_model_path=args.prompt_engineering_model_path)
 
     # step2: run convert output file to smplx file
     run_convert(input_dir=args.output_dir, output_dir=args.src_folder)

@@ -20,7 +20,7 @@ HYM_DIR = THIRD_PARTY_DIR / "HY-Motion-1.0"
 GMR_DIR = THIRD_PARTY_DIR / "GMR"
 
 # Model paths (HYM)
-HYM_CHECKPOINT_DIR = HYM_DIR / "ckpts" / "tencent"
+HYM_CHECKPOINT_DIR = PROJECT_ROOT / "ckpts" / "tencent"
 
 # Model paths (GMR)
 GMR_BODY_MODELS_DIR = GMR_DIR / "assets" / "body_models" / "smplx"
@@ -45,4 +45,5 @@ ROBOT_XML_DICT = {
     "tienkung": GMR_DIR / "assets" / "tienkung" / "mjcf" / "tienkung.xml",
     "pal_talos": GMR_DIR / "assets" / "pal_talos" / "talos.xml",
     "fourier_gr3": GMR_DIR / "assets" / "fourier_gr3v2_1_1" / "mjcf" / "gr3v2_1_1_dummy_hand.xml",
+    "openarm": GMR_DIR / "assets" / "openarm" / "openarm_bimanual.xml",
 }

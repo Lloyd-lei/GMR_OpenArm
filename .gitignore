@@ -71,6 +71,12 @@ Thumbs.db
 outputs/
 results/
 checkpoints/
-
-
 run_server.py
+
+# Large dirs / archives (not for GitHub)
+ckpts/
+video/
+motion_data.zip
+smpl_data_2_eric.zip
+openarmx_ws/
+image.png
