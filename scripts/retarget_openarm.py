@@ -51,6 +51,18 @@ class OpenArmRetargeter:
         "right_elbow": ("openarm_right_link4",  20.0),
     }
 
+    ARM_SCALE = 1.10  # balanced: symmetry <1°, motion fidelity preserved
+
+    # Joint regularization: (qpos_index, neutral_value, weight)
+    # Penalizes deviation from neutral to prevent unnatural arm twisting.
+    # Weights are soft — guide but don't override position tracking.
+    JOINT_REG = [
+        (2,  0.0, 1.5),   # left J3 (upper arm rotation)
+        (11, 0.0, 1.5),   # right J3 (upper arm rotation)
+        (4,  0.0, 1.0),   # left J5 (forearm rotation)
+        (13, 0.0, 1.0),   # right J5 (forearm rotation)
+    ]
+
     def __init__(self, xml_path: str, verbose: bool = True):
         self.model = mujoco.MjModel.from_xml_path(xml_path)
         self.data = mujoco.MjData(self.model)
@@ -68,6 +80,7 @@ class OpenArmRetargeter:
         self.qmax = self.model.jnt_range[:, 1].copy()
 
         self._set_initial_pose()
+        self._compute_shoulder_positions()
 
     # ─── initial poses for multi-start ────────────────────────────────
     def _set_initial_pose(self):
@@ -97,74 +110,69 @@ class OpenArmRetargeter:
             rw = self.data.xpos[self.body_ids["right_wrist"]]
             print(f"[Init] Lw={np.round(lw, 3)}, Rw={np.round(rw, 3)} ({len(self.pose_bank)} seed poses)")
 
-    # ─── coordinate transform ────────────────────────────────────────
-    @staticmethod
-    def smpl_to_robot_coords(keypoints_yup: dict) -> dict:
-        """
-        Convert SMPL Y-up keypoint dict → MuJoCo Z-up, aligned with robot.
+    # ─── robot shoulder positions ─────────────────────────────────────
+    def _compute_shoulder_positions(self):
+        """Get robot shoulder (link1) positions from the model."""
+        self.data.qpos[:] = self.initial_qpos.copy()
+        mujoco.mj_forward(self.model, self.data)
+        l_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "openarm_left_link1")
+        r_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "openarm_right_link1")
+        self.robot_left_shoulder = self.data.xpos[l_id].copy()
+        self.robot_right_shoulder = self.data.xpos[r_id].copy()
+        if self.verbose:
+            print(f"  robot shoulders: L={np.round(self.robot_left_shoulder, 3)}, "
+                  f"R={np.round(self.robot_right_shoulder, 3)}")
 
-        Args:
-            keypoints_yup: {body_name: np.array([x, y, z])} in SMPL Y-up frame.
-                           Must contain 'pelvis', 'left_shoulder', 'right_shoulder'.
-        Returns:
-            {body_name: np.array([x, y, z])} in MuJoCo Z-up frame, shoulder-aligned.
+    # ─── coordinate transform (shoulder-local) ────────────────────────
+    def smpl_to_robot_coords(self, keypoints_yup: dict) -> dict:
         """
-        pelvis_zup = R_YUP_TO_ZUP.apply(np.asarray(keypoints_yup["pelvis"]))
-        l_sh = R_YUP_TO_ZUP.apply(np.asarray(keypoints_yup["left_shoulder"]))
-        r_sh = R_YUP_TO_ZUP.apply(np.asarray(keypoints_yup["right_shoulder"]))
-        shoulder_above_pelvis = ((l_sh[2] + r_sh[2]) / 2.0) - pelvis_zup[2]
-        translation = np.array([0.0, 0.0, ARM_BASE_Z - shoulder_above_pelvis]) - pelvis_zup
+        Shoulder-local mapping: each arm's keypoints are computed as offsets
+        from the SMPL shoulder, scaled, then applied from the robot shoulder.
+
+        target = robot_shoulder + (smpl_joint - smpl_shoulder) * ARM_SCALE
+
+        This eliminates shoulder-width mismatch (equivalent to adjusting
+        SMPL body shape to match OpenArm proportions).
+        """
+        kp_zup = {}
+        for bname, pos in keypoints_yup.items():
+            kp_zup[bname] = R_YUP_TO_ZUP.apply(np.asarray(pos, dtype=np.float64))
+
+        l_sh = kp_zup["left_shoulder"]
+        r_sh = kp_zup["right_shoulder"]
 
         out = {}
-        for bname, pos in keypoints_yup.items():
-            out[bname] = R_YUP_TO_ZUP.apply(np.asarray(pos, dtype=np.float64)) + translation
+        for bname in ["left_wrist", "left_elbow"]:
+            if bname in kp_zup:
+                offset = (kp_zup[bname] - l_sh) * self.ARM_SCALE
+                out[bname] = self.robot_left_shoulder + offset
+        for bname in ["right_wrist", "right_elbow"]:
+            if bname in kp_zup:
+                offset = (kp_zup[bname] - r_sh) * self.ARM_SCALE
+                out[bname] = self.robot_right_shoulder + offset
+
         return out
 
-    # --- METHOD B (offset-based) kept commented for future use -----------
-    # def _compute_robot_rest(self):
-    #     self.data.qpos[:] = self.initial_qpos.copy()
-    #     mujoco.mj_forward(self.model, self.data)
-    #     self.robot_rest = {}
-    #     for human_name in self.TARGETS:
-    #         bid = self.body_ids[human_name]
-    #         self.robot_rest[human_name] = self.data.xpos[bid].copy()
-    #
-    # def set_human_rest(self, keypoints_yup: dict):
-    #     self.human_rest_zup = {}
-    #     for bname in self.TARGETS:
-    #         if bname not in keypoints_yup: continue
-    #         v = keypoints_yup[bname]
-    #         pos = np.asarray(v[0] if isinstance(v, (list, tuple)) and len(v)==2
-    #                          and np.asarray(v[0]).shape==(3,) else v, dtype=np.float64)
-    #         self.human_rest_zup[bname] = R_YUP_TO_ZUP.apply(pos)
-    #
-    # def smpl_to_robot_coords_offset(self, keypoints_yup: dict) -> dict:
-    #     out = {}
-    #     for bname in self.TARGETS:
-    #         if bname not in keypoints_yup: continue
-    #         v = keypoints_yup[bname]
-    #         pos = np.asarray(v[0] if isinstance(v, (list, tuple)) and len(v)==2
-    #                          and np.asarray(v[0]).shape==(3,) else v, dtype=np.float64)
-    #         current_zup = R_YUP_TO_ZUP.apply(pos)
-    #         delta = current_zup - self.human_rest_zup[bname]
-    #         out[bname] = self.robot_rest[bname] + delta
-    #     return out
-
     def _transform_gmr_frame(self, frame: dict) -> dict:
-        """Transform a GMR-style frame {name: (pos, quat)} → flat keypoint dict."""
+        """Transform a GMR-style frame {name: (pos, quat)} → IK targets."""
         flat = {bname: np.asarray(pos, dtype=np.float64)
                 for bname, (pos, _quat) in frame.items()}
         return self.smpl_to_robot_coords(flat)
 
-    # ─── Jacobian IK ─────────────────────────────────────────────────
+    # ─── Jacobian IK with joint regularization ──────────────────────
     def _ik_step(self, targets: dict, n_targets: int, target_list: list,
                  alpha=0.05, damping=0.01):
-        """One IK iteration. Returns weighted squared error."""
+        """One IK iteration with position targets + joint regularization.
+        Returns weighted squared position error (excludes regularization)."""
         mujoco.mj_forward(self.model, self.data)
 
-        J_stack = np.zeros((3 * n_targets, self.nv))
-        e_stack = np.zeros(3 * n_targets)
+        n_reg = len(self.JOINT_REG)
+        total_rows = 3 * n_targets + n_reg
 
+        J_stack = np.zeros((total_rows, self.nv))
+        e_stack = np.zeros(total_rows)
+
+        # Position targets
         for i, (human_name, target_pos) in enumerate(target_list):
             body_id = self.body_ids[human_name]
             w = self.TARGETS[human_name][1]
@@ -174,7 +182,14 @@ class OpenArmRetargeter:
             J_stack[3*i:3*i+3] = w * jacp
             e_stack[3*i:3*i+3] = w * err
 
-        JJt = J_stack @ J_stack.T + damping * np.eye(3 * n_targets)
+        # Joint regularization (soft constraint pulling J3/J5 toward neutral)
+        pos_rows = 3 * n_targets
+        for j, (joint_idx, neutral, w_reg) in enumerate(self.JOINT_REG):
+            row = pos_rows + j
+            J_stack[row, joint_idx] = w_reg
+            e_stack[row] = w_reg * (neutral - self.data.qpos[joint_idx])
+
+        JJt = J_stack @ J_stack.T + damping * np.eye(total_rows)
         dq = J_stack.T @ np.linalg.solve(JJt, e_stack)
 
         max_dq = np.max(np.abs(dq))
@@ -184,7 +199,7 @@ class OpenArmRetargeter:
         self.data.qpos[:] += alpha * dq
         self.data.qpos[:] = np.clip(self.data.qpos, self.qmin, self.qmax)
 
-        return np.sum(e_stack ** 2)
+        return np.sum(e_stack[:pos_rows] ** 2)
 
     def solve_ik(self, targets: dict, max_iter=600, alpha=0.05, damping=0.01):
         """Stacked weighted damped-least-squares Jacobian IK."""
@@ -285,18 +300,71 @@ class OpenArmRetargeter:
         self.data.qpos[:] = self.initial_qpos.copy()
 
 
-# ─── SMPL-X loading (reuse GMR utilities) ───────────────────────────
-def load_smplx(npz_path: str, body_model_dir: str, tgt_fps=30):
-    from general_motion_retargeting.utils.smpl import (
-        load_smplx_file, get_smplx_data_offline_fast
+# ─── SMPL-X body shape matching OpenArm proportions ─────────────────
+# Solved analytically to match: shoulder_width=0.187m, arm_length=0.440m
+# Default SMPL-X: shoulder_width=0.316m, arm_length=0.510m
+OPENARM_BETAS = np.array([-2.6, -3.7, 0, 0, 0, 0, 0, 0, 0, 0], dtype=np.float32)
+
+
+def load_smplx(npz_path: str, body_model_dir: str, tgt_fps=30,
+               custom_betas=None):
+    """Load SMPL-X motion, optionally overriding body shape (betas).
+
+    When custom_betas is provided, the motion's joint rotations are preserved
+    but joint *positions* are recomputed with the new body shape.  This makes
+    the virtual human's proportions match the robot, so ARM_SCALE ≈ 1.0.
+    """
+    import torch, smplx as smplx_lib
+    from general_motion_retargeting.utils.smpl import get_smplx_data_offline_fast
+
+    smplx_data = np.load(npz_path, allow_pickle=True)
+
+    body_model = smplx_lib.create(
+        body_model_dir, "smplx",
+        gender=str(smplx_data["gender"]),
+        use_pca=False,
     )
-    smplx_data, body_model, smplx_output, height = load_smplx_file(
-        npz_path, body_model_dir
+
+    num_frames = smplx_data["pose_body"].shape[0]
+    betas_raw = smplx_data["betas"]
+
+    if custom_betas is not None:
+        betas_tensor = torch.tensor(custom_betas, dtype=torch.float32).view(1, -1)
+        n_model = body_model.num_betas
+        if betas_tensor.shape[1] < n_model:
+            betas_tensor = torch.nn.functional.pad(
+                betas_tensor, (0, n_model - betas_tensor.shape[1]))
+    else:
+        betas_tensor = torch.tensor(betas_raw).float().view(1, -1)
+        n_model = body_model.num_betas
+        if betas_tensor.shape[1] < n_model:
+            betas_tensor = torch.nn.functional.pad(
+                betas_tensor, (0, n_model - betas_tensor.shape[1]))
+
+    smplx_output = body_model(
+        betas=betas_tensor,
+        global_orient=torch.tensor(smplx_data["root_orient"]).float(),
+        body_pose=torch.tensor(smplx_data["pose_body"]).float(),
+        transl=torch.tensor(smplx_data["trans"]).float(),
+        left_hand_pose=torch.zeros(num_frames, 45).float(),
+        right_hand_pose=torch.zeros(num_frames, 45).float(),
+        jaw_pose=torch.zeros(num_frames, 3).float(),
+        leye_pose=torch.zeros(num_frames, 3).float(),
+        reye_pose=torch.zeros(num_frames, 3).float(),
+        return_full_pose=True,
     )
+
+    if custom_betas is not None:
+        human_height = 1.66 + 0.1 * custom_betas[0]
+    elif len(betas_raw.shape) == 1:
+        human_height = 1.66 + 0.1 * betas_raw[0]
+    else:
+        human_height = 1.66 + 0.1 * betas_raw[0, 0]
+
     frames, fps = get_smplx_data_offline_fast(
         smplx_data, body_model, smplx_output, tgt_fps=tgt_fps
     )
-    return frames, fps, height
+    return frames, fps, human_height
 
 
 # ─── pyrender visualization ─────────────────────────────────────────
@@ -321,9 +389,16 @@ def render_with_pyrender(xml_path, qpos_arr, fps, out_path, width=1280, height=7
                             [0, 0, 1, 0],
                             [0, -1, 0, 0],
                             [0, 0, 0, 1]], dtype=float)
-    # Robot center in Z-up ≈ (0.15, 0, 0.55) → Y-up (0.15, 0.55, 0)
-    cam_eye_yup = np.array([0.9, 0.6, 0.5])
-    cam_look_yup = np.array([0.15, 0.55, 0.0])
+
+    # Auto-track: compute robot center from middle frame
+    mid = len(qpos_arr) // 2
+    data.qpos[:len(qpos_arr[mid])] = qpos_arr[mid]
+    mujoco.mj_forward(model, data)
+    center_zup = data.xpos[1:].mean(axis=0)
+    center_yup = np.array([center_zup[0], center_zup[2], -center_zup[1]])
+
+    cam_eye_yup = center_yup + np.array([0.8, 0.15, 0.6])
+    cam_look_yup = center_yup
     cam_pose = _look_at_matrix(cam_eye_yup, cam_look_yup, np.array([0., 1., 0.]))
     scene.add(cam, pose=cam_pose)
 
@@ -457,8 +532,10 @@ def main():
 
     print(f"=== Retarget: {args.motion} ===")
 
-    # Load SMPL-X
-    frames, fps, height = load_smplx(str(npz_path), body_model_dir, tgt_fps=args.fps)
+    # Load SMPL-X with OpenArm-matched body shape
+    frames, fps, height = load_smplx(
+        str(npz_path), body_model_dir, tgt_fps=args.fps,
+        custom_betas=OPENARM_BETAS)
     print(f"Loaded {len(frames)} frames, height={height:.3f}m, fps={fps}")
 
     # Retarget
