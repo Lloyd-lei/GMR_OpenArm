@@ -1,0 +1,229 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- 
+  OpenArmX Bimanual MuJoCo Model (v10)
+  
+  Accurately converted from: openarmx_ws/src/openarmx_description/urdf/robot/openarmx_robot.urdf
+  
+  IMPORTANT scale notes from URDF:
+  - body mesh: scale="0.001 0.001 0.001" (mm -> m)
+  - arm meshes: scale="1.0 1.0 1.0" or "1.0 -1.0 1.0" (already in meters)
+  - hand mesh: scale="0.001 0.001 0.001" (mm -> m)
+-->
+<mujoco model="openarmx">
+  <compiler angle="radian" meshdir="meshes" />
+  
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+  </visual>
+  
+  <default>
+    <joint stiffness="0" ref="0.0" frictionloss="0.1" damping="0.4" limited="true" type="hinge" />
+    <geom contype="0" conaffinity="0" />
+  </default>
+
+  <asset>
+    <material name="arm_mat" rgba="0.35 0.35 0.35 1" specular="0.4" shininess="0.6" />
+    <material name="body_mat" rgba="0.25 0.25 0.25 1" specular="0.3" shininess="0.5" />
+    <material name="hand_mat" rgba="0.5 0.5 0.5 1" specular="0.5" shininess="0.7" />
+    
+    <!-- Body mesh (mm -> m, scale 0.001) -->
+    <mesh name="body_link0" file="body/body_link0_symp.stl" scale="0.001 0.001 0.001" />
+    
+    <!-- Arm meshes (already in meters, no scale needed) -->
+    <mesh name="link0_right" file="arm/link0.stl" scale="1 1 1" />
+    <mesh name="link0_left" file="arm/link0.stl" scale="1 -1 1" />
+    <mesh name="link1_right" file="arm/link1.stl" scale="1 1 1" />
+    <mesh name="link1_left" file="arm/link1.stl" scale="1 -1 1" />
+    <mesh name="link2_right" file="arm/link2.stl" scale="1 1 1" />
+    <mesh name="link2_left" file="arm/link2.stl" scale="1 -1 1" />
+    <mesh name="link3_right" file="arm/link3.stl" scale="1 1 1" />
+    <mesh name="link3_left" file="arm/link3.stl" scale="1 -1 1" />
+    <mesh name="link4" file="arm/link4.stl" scale="1 1 1" />
+    <mesh name="link5_right" file="arm/link5.stl" scale="1 1 1" />
+    <mesh name="link5_left" file="arm/link5.stl" scale="1 -1 1" />
+    <mesh name="link6_right" file="arm/link6.stl" scale="1 1 1" />
+    <mesh name="link6_left" file="arm/link6.stl" scale="1 -1 1" />
+    <mesh name="link7_right" file="arm/link7.stl" scale="1 1 1" />
+    <mesh name="link7_left" file="arm/link7.stl" scale="1 -1 1" />
+    
+    <!-- Hand meshes (mm -> m, scale 0.001) -->
+    <mesh name="hand" file="ee/openarmx_hand/collision/hand.stl" scale="0.001 0.001 0.001" />
+    <mesh name="finger_right" file="ee/openarmx_hand/collision/finger.stl" scale="0.001 0.001 0.001" />
+    <mesh name="finger_left" file="ee/openarmx_hand/collision/finger.stl" scale="0.001 -0.001 0.001" />
+  </asset>
+
+  <worldbody>
+    <light directional="true" pos="0 0 3" dir="0 0 -1" diffuse="0.8 0.8 0.8" />
+    <light directional="true" pos="1 1 2" dir="-0.5 -0.5 -1" diffuse="0.4 0.4 0.4" />
+    
+    <!-- Body (torso/pillar) -->
+    <body name="openarmx_body_link0" pos="0 0 0">
+      <inertial pos="0 0 0" mass="13.89" diaginertia="1.653 1.653 0.051" />
+      <geom type="mesh" mesh="body_link0" material="body_mat" />
+      
+      <!-- ═══════════════════ LEFT ARM ═══════════════════ -->
+      <!-- Left arm base: pos="0.0 0.031 0.698" rpy="-1.5708 0 0" -->
+      <body name="openarmx_left_link0" pos="0.0 0.031 0.698" quat="0.7071068 -0.7071068 0 0">
+        <inertial pos="0.000319 -0.00067 0.029184" mass="1.77268" diaginertia="0.002463 0.001962 0.003414" />
+        <geom type="mesh" mesh="link0_left" material="arm_mat" />
+        
+        <body name="openarmx_left_link1" pos="0 0 0.058">
+          <joint name="openarmx_left_joint1" axis="0 0 1" range="-3.344396 0.9056" />
+          <inertial pos="0.004452 2.5e-05 0.073323" mass="1.688763" diaginertia="0.003463 0.002551 0.001916" />
+          <geom type="mesh" mesh="link1_left" material="arm_mat" />
+          
+          <!-- joint2: pos="-0.0205 0 0.081" rpy="-1.5708 0 0" -->
+          <body name="openarmx_left_link2" pos="-0.0205 0 0.081" quat="0.7071068 -0.7071068 0 0">
+            <joint name="openarmx_left_joint2" axis="-1 0 0" range="-3.2708 0.1292" />
+            <inertial pos="-0.003787 -0.000221 0.04901" mass="0.396704" diaginertia="0.000834 0.000822 0.000385" />
+            <geom type="mesh" mesh="link2_left" material="arm_mat" />
+            
+            <body name="openarmx_left_link3" pos="0.02 0 0.099">
+              <joint name="openarmx_left_joint3" axis="0 0 1" range="-1.57 1.57" />
+              <inertial pos="-0.000828 -0.000236 0.083336" mass="2.492784" diaginertia="0.010352 0.010343 0.003003" />
+              <geom type="mesh" mesh="link3_left" material="arm_mat" />
+              
+              <body name="openarmx_left_link4" pos="0 0.031002 0.14181">
+                <joint name="openarmx_left_joint4" axis="0 1 0" range="0.0 1.8" />
+                <inertial pos="-0.002591 -0.030135 0.07147" mass="0.779755" diaginertia="0.002015 0.00162 0.000768" />
+                <geom type="mesh" mesh="link4" material="arm_mat" />
+                
+                <body name="openarmx_left_link5" pos="0 -0.0309 0.126">
+                  <joint name="openarmx_left_joint5" axis="0 0 1" range="-1.5 1.5" />
+                  <inertial pos="-0.002256 -0.000305 0.0533" mass="0.687255" diaginertia="0.000831 0.001066 0.000496" />
+                  <geom type="mesh" mesh="link5_left" material="arm_mat" />
+                  
+                  <body name="openarmx_left_link6" pos="0.037426 0 0.131">
+                    <joint name="openarmx_left_joint6" axis="1 0 0" range="-0.75 0.75" />
+                    <inertial pos="-0.03564 0.005114 -0.003582" mass="0.384836" diaginertia="0.000292 0.000276 0.000227" />
+                    <geom type="mesh" mesh="link6_left" material="arm_mat" />
+                    
+                    <body name="openarmx_left_link7" pos="-0.0375 0 0">
+                      <joint name="openarmx_left_joint7" axis="0 -1 0" range="-1.4 1.4" />
+                      <inertial pos="-3e-06 -0.002128 0.091961" mass="0.624972" diaginertia="0.001598 0.001067 0.000784" />
+                      <geom type="mesh" mesh="link7_left" material="arm_mat" />
+                      
+                      <!-- Left Hand: pos="0 0 0.1001" -->
+                      <body name="openarmx_left_hand" pos="0 0 0.1001">
+                        <inertial pos="0 0.002 0.03" mass="0.35" diaginertia="0.0002473 1.763e-05 0.0002521" />
+                        <geom type="mesh" mesh="hand" pos="0 0 -0.6585" material="hand_mat" />
+                        
+                        <!-- Left fingers -->
+                        <body name="openarmx_left_right_finger" pos="0 -0.006 0.015">
+                          <joint name="openarmx_left_finger_joint1" type="slide" axis="0 -1 0" range="0 0.044" />
+                          <inertial pos="0.0064528 -0.01702 0.0219685" mass="0.036" diaginertia="2.375e-06 2.375e-06 7.5e-07" />
+                          <geom type="mesh" mesh="finger_left" pos="0 0.05 -0.673001" material="hand_mat" />
+                        </body>
+                        <body name="openarmx_left_left_finger" pos="0 0.006 0.015">
+                          <joint name="openarmx_left_finger_joint2" type="slide" axis="0 1 0" range="0 0.044" />
+                          <inertial pos="0.0064528 0.01702 0.0219685" mass="0.036" diaginertia="2.375e-06 2.375e-06 7.5e-07" />
+                          <geom type="mesh" mesh="finger_right" pos="0 -0.05 -0.673001" material="hand_mat" />
+                        </body>
+                        
+                        <site name="left_tcp" pos="0 0 0.08" />
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      
+      <!-- ═══════════════════ RIGHT ARM ═══════════════════ -->
+      <!-- Right arm base: pos="0.0 -0.031 0.698" rpy="1.5708 0 0" -->
+      <body name="openarmx_right_link0" pos="0.0 -0.031 0.698" quat="0.7071068 0.7071068 0 0">
+        <inertial pos="0.000319 0.00067 0.029184" mass="1.77268" diaginertia="0.002463 0.001962 0.003414" />
+        <geom type="mesh" mesh="link0_right" material="arm_mat" />
+        
+        <body name="openarmx_right_link1" pos="0 0 0.058">
+          <joint name="openarmx_right_joint1" axis="0 0 1" range="-1.25 3.0" />
+          <inertial pos="0.004452 -2.5e-05 0.073323" mass="1.688763" diaginertia="0.003463 0.002551 0.001916" />
+          <geom type="mesh" mesh="link1_right" material="arm_mat" />
+          
+          <!-- joint2: pos="-0.0205 0 0.081" rpy="1.5708 0 0" -->
+          <body name="openarmx_right_link2" pos="-0.0205 0 0.081" quat="0.7071068 0.7071068 0 0">
+            <joint name="openarmx_right_joint2" axis="-1 0 0" range="-0.1292 3.2708" />
+            <inertial pos="-0.003787 0.000221 0.04901" mass="0.396704" diaginertia="0.000834 0.000822 0.000385" />
+            <geom type="mesh" mesh="link2_right" material="arm_mat" />
+            
+            <body name="openarmx_right_link3" pos="0.02 0 0.099">
+              <joint name="openarmx_right_joint3" axis="0 0 1" range="-1.57 1.57" />
+              <inertial pos="-0.000828 0.000236 0.083336" mass="2.492784" diaginertia="0.010352 0.010343 0.003003" />
+              <geom type="mesh" mesh="link3_right" material="arm_mat" />
+              
+              <body name="openarmx_right_link4" pos="0 0.031002 0.14181">
+                <joint name="openarmx_right_joint4" axis="0 1 0" range="0.0 1.8" />
+                <inertial pos="-0.002591 -0.030135 0.07147" mass="0.779755" diaginertia="0.002015 0.00162 0.000768" />
+                <geom type="mesh" mesh="link4" material="arm_mat" />
+                
+                <body name="openarmx_right_link5" pos="0 -0.0309 0.126">
+                  <joint name="openarmx_right_joint5" axis="0 0 1" range="-1.5 1.5" />
+                  <inertial pos="-0.002256 0.000305 0.0533" mass="0.687255" diaginertia="0.000831 0.001066 0.000496" />
+                  <geom type="mesh" mesh="link5_right" material="arm_mat" />
+                  
+                  <body name="openarmx_right_link6" pos="0.037426 0 0.131">
+                    <joint name="openarmx_right_joint6" axis="1 0 0" range="-0.75 0.75" />
+                    <inertial pos="-0.03564 -0.005114 -0.003582" mass="0.384836" diaginertia="0.000292 0.000276 0.000227" />
+                    <geom type="mesh" mesh="link6_right" material="arm_mat" />
+                    
+                    <body name="openarmx_right_link7" pos="-0.0375 0 0">
+                      <joint name="openarmx_right_joint7" axis="0 1 0" range="-1.4 1.4" />
+                      <inertial pos="-3e-06 0.002128 0.091961" mass="0.624972" diaginertia="0.001598 0.001067 0.000784" />
+                      <geom type="mesh" mesh="link7_right" material="arm_mat" />
+                      
+                      <!-- Right Hand: pos="0 0 0.1001" -->
+                      <body name="openarmx_right_hand" pos="0 0 0.1001">
+                        <inertial pos="0 0.002 0.03" mass="0.35" diaginertia="0.0002473 1.763e-05 0.0002521" />
+                        <geom type="mesh" mesh="hand" pos="0 0 -0.6585" material="hand_mat" />
+                        
+                        <!-- Right fingers -->
+                        <body name="openarmx_right_right_finger" pos="0 -0.006 0.015">
+                          <joint name="openarmx_right_finger_joint1" type="slide" axis="0 -1 0" range="0 0.044" />
+                          <inertial pos="0.0064528 -0.01702 0.0219685" mass="0.036" diaginertia="2.375e-06 2.375e-06 7.5e-07" />
+                          <geom type="mesh" mesh="finger_left" pos="0 0.05 -0.673001" material="hand_mat" />
+                        </body>
+                        <body name="openarmx_right_left_finger" pos="0 0.006 0.015">
+                          <joint name="openarmx_right_finger_joint2" type="slide" axis="0 1 0" range="0 0.044" />
+                          <inertial pos="0.0064528 0.01702 0.0219685" mass="0.036" diaginertia="2.375e-06 2.375e-06 7.5e-07" />
+                          <geom type="mesh" mesh="finger_right" pos="0 -0.05 -0.673001" material="hand_mat" />
+                        </body>
+                        
+                        <site name="right_tcp" pos="0 0 0.08" />
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    
+    <camera name="front" pos="1 0 0.7" quat="0.5 0.5 0.5 0.5" />
+  </worldbody>
+  
+  <equality>
+    <joint joint1="openarmx_left_finger_joint1" joint2="openarmx_left_finger_joint2" />
+    <joint joint1="openarmx_right_finger_joint1" joint2="openarmx_right_finger_joint2" />
+  </equality>
+  
+  <actuator>
+    <motor name="left_j1" joint="openarmx_left_joint1" forcelimited="true" forcerange="-120 120" />
+    <motor name="left_j2" joint="openarmx_left_joint2" forcelimited="true" forcerange="-120 120" />
+    <motor name="left_j3" joint="openarmx_left_joint3" forcelimited="true" forcerange="-60 60" />
+    <motor name="left_j4" joint="openarmx_left_joint4" forcelimited="true" forcerange="-60 60" />
+    <motor name="left_j5" joint="openarmx_left_joint5" forcelimited="true" forcerange="-14 14" />
+    <motor name="left_j6" joint="openarmx_left_joint6" forcelimited="true" forcerange="-14 14" />
+    <motor name="left_j7" joint="openarmx_left_joint7" forcelimited="true" forcerange="-14 14" />
+    <motor name="right_j1" joint="openarmx_right_joint1" forcelimited="true" forcerange="-120 120" />
+    <motor name="right_j2" joint="openarmx_right_joint2" forcelimited="true" forcerange="-120 120" />
+    <motor name="right_j3" joint="openarmx_right_joint3" forcelimited="true" forcerange="-60 60" />
+    <motor name="right_j4" joint="openarmx_right_joint4" forcelimited="true" forcerange="-60 60" />
+    <motor name="right_j5" joint="openarmx_right_joint5" forcelimited="true" forcerange="-14 14" />
+    <motor name="right_j6" joint="openarmx_right_joint6" forcelimited="true" forcerange="-14 14" />
+    <motor name="right_j7" joint="openarmx_right_joint7" forcelimited="true" forcerange="-14 14" />
+  </actuator>
+</mujoco>
